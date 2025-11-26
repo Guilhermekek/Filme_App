@@ -1,4 +1,6 @@
 import arrow from "@/assets/icons/arrow.png";
+import dislike from "@/assets/icons/dislike.png";
+import heart from "@/assets/icons/heart.png";
 import home from "@/assets/icons/home.png";
 import logo from "@/assets/icons/logo.png";
 import person from "@/assets/icons/person.png";
@@ -17,5 +19,7 @@ export const icons = {
   star,
   play,
   arrow,
-  robot
+  robot,
+  heart,
+  dislike
 };

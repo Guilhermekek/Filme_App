@@ -1,9 +1,10 @@
+import MovieCards from '@/components/MovieCards';
+import { icons } from '@/constants/icons';
+import { images } from '@/constants/images';
+import { useMoviePreferences } from '@/utils/moviePreferences';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MovieCards from '../../components/MovieCards';
-import { icons } from '../../constants/icons';
-import { images } from '../../constants/images';
 
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w500";
 
@@ -12,58 +13,44 @@ const RecommendationML = () => {
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
 
+  const { likedMovies, dislikedMovies } = useMoviePreferences();
+
   const handleGenerateRecommendations = async () => {
+
+    if (likedMovies.length === 0) {
+        Alert.alert(
+            "Lista Vazia", 
+            "Por favor, curta alguns filmes na aba de Busca primeiro para que a IA possa entender seu gosto!"
+        );
+        return;
+    }
+
     setLoading(true);
     setHasSearched(true);
     setRecommendations([]);
 
     try {
-      // 1. LISTA DE FILMES DE TESTE
-      // Estes filmes serão enviados para o Python analisar
-      const userMovies = [
-        "Hugo",
-        "Poor Things",
-        "Hausu",
-        "The Shining",
-        "The Others",
-        "Kamera o tomeru na!",
-        "Mimi o sumaseba",
-        "Videodrome",
-        "O Homem que Copiava" // O Homem Que Copiava
-      ];
+      const likedTitles = likedMovies.map(m => m.title);
+      const dislikedTitles = dislikedMovies.map(m => m.title);
 
-      // --- LISTA DE DESGOSTOS (PREPARADO PARA FUTURO) ---
-      // (Para enviar isso, precisaremos atualizar o server.js e ML.py depois)
-      const userDislikedMovies = [
-        "Materialists",
-        "Immaculate",
-        "The Birds",
-        "Irish Wish",
-        "The Witch",
-        "Thanksgiving",
-        "Nope",
-        "They/Them",
-        "Nerve",
-        "The Offering"
-      ];
+      console.log("Enviando perfil real para o servidor...");
+      console.log("Gostos:", likedTitles);
+      console.log("Desgostos:", dislikedTitles);
 
-      console.log("Enviando para o servidor:", userMovies);
-
-      // 2. CHAMADA PARA A API (NODE.JS -> PYTHON -> TMDB)
-      // Se estiver no Celular Físico, troque 10.0.2.2 pelo seu IP (ex: 192.168.x.x)
+      // CHAMADA PARA A API
       const response = await fetch('http://10.0.2.2:3333/recommendations', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          filmes: userMovies,
-          dislikes: userDislikedMovies 
+          filmes: likedTitles,
+          dislikes: dislikedTitles 
         }),
       });
 
       const data = await response.json();
-      console.log("Resposta recebida:", data);
+      console.log("Resposta recebida:", data.length, "filmes");
 
       if (response.ok) {
         setRecommendations(data);
@@ -80,7 +67,7 @@ const RecommendationML = () => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-primary">
+    <SafeAreaView className="flex-1 bg-jetBlack">
       <Image source={images.bg} className="absolute w-full h-full opacity-20" resizeMode="cover" />
 
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
@@ -101,12 +88,25 @@ const RecommendationML = () => {
                 <View className="w-40 h-40 bg-gray-800/50 rounded-full items-center justify-center mb-8 border border-gray-700">
                     <Image source={icons.robot} className="w-20 h-20" tintColor="#FF9C01" />
                 </View>
-                <Text className="text-white text-center text-lg font-medium mb-8">
-                    Nosso algoritmo híbrido analisa seus gostos para encontrar a joia perfeita.
+                
+                <Text className="text-white text-center text-lg font-medium mb-2">
+                    Pronto para a mágica?
                 </Text>
+                
+                {likedMovies.length > 0 ? (
+                    <Text className="text-gray-400 text-center text-sm mb-8 px-4">
+                        O algoritmo usará os <Text className="text-white font-bold">{likedMovies.length} filmes</Text> que você curtiu ({likedMovies[0].title} e outros) para encontrar joias escondidas.
+                    </Text>
+                ) : (
+                    <Text className="text-gray-400 text-center text-sm mb-8 px-4">
+                        Você ainda não curtiu nenhum filme. Vá para a busca e marque seus favoritos!
+                    </Text>
+                )}
+
                 <TouchableOpacity 
                     onPress={handleGenerateRecommendations}
-                    className="bg-secondary w-full py-4 rounded-xl items-center shadow-lg shadow-secondary/50"
+                    className={`w-full py-4 rounded-xl items-center shadow-lg ${likedMovies.length > 0 ? 'bg-secondary shadow-secondary/50' : 'bg-gray-600'}`}
+                    disabled={likedMovies.length === 0}
                 >
                     <Text className="text-primary font-bold text-xl">Gerar Recomendações</Text>
                 </TouchableOpacity>
@@ -118,7 +118,7 @@ const RecommendationML = () => {
              <View className="flex-1 justify-center items-center mt-32">
                 <ActivityIndicator size={60} color="#FF9C01" />
                 <Text className="text-white mt-6 font-bold text-lg">Analisando seus favoritos...</Text>
-                <Text className="text-gray-500 mt-2 text-sm">Processando Metadados e Buscando Imagens...</Text>
+                <Text className="text-gray-500 mt-2 text-sm">Comparando com sua lista de {likedMovies.length} filmes...</Text>
              </View>
         )}
 
@@ -141,8 +141,8 @@ const RecommendationML = () => {
                         />
                         <View className="flex-1 ml-4 justify-center">
                             {/* Match Badge */}
-                            <View className="bg-black/40 self-start px-3 py-1 rounded-full mb-2 border border-secondary/50">
-                                <Text className="font-bold text-xs text-yellow-400">
+                            <View className="bg-black/60 self-start px-3 py-1 rounded-full mb-2 border border-yellow-500/50">
+                                <Text className="text-yellow-400 font-bold text-xs">
                                     {recommendations[0].match}% MATCH
                                 </Text>
                             </View>
@@ -154,34 +154,28 @@ const RecommendationML = () => {
                                 "{recommendations[0].reason}"
                             </Text>
                             
-                            {/* Botão Fake (O clique na imagem levaria para detalhes se implementado) */}
                             <TouchableOpacity className="bg-white/10 py-2 rounded-lg items-center border border-white/20">
                                 <Text className="text-white text-sm font-bold">Ver Detalhes</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
                 </View>
-
-                {/* 2. GRID DE OUTRAS SUGESTÕES */}
                 <Text className="text-white text-lg font-bold mb-4">Outras Sugestões</Text>
                 
                 <FlatList
-                    data={recommendations.slice(1)} // Ignora o primeiro (que já está no Hero)
+                    data={recommendations.slice(1)} 
                     numColumns={3}
                     scrollEnabled={false}
                     keyExtractor={(item) => item.id.toString()}
                     columnWrapperStyle={{ gap: 10, marginBottom: 20 }}
                     renderItem={({ item }) => (
-                        // Container Trick para ajustar o tamanho do MovieCards
                         <View className="w-[31%] mb-4 overflow-hidden">
                              <View className="w-[400px]">
-                                {/* Badge de Porcentagem flutuante */}
-                                <View className="absolute top-1 left-1 z-10 bg-black/80 px-1.5 py-0.5 rounded border border-secondary/30">
+                                {/* Badge de Porcentagem */}
+                                <View className="absolute top-1 left-1 z-10 bg-black/80 px-1.5 py-0.5 rounded border border-yellow-500/30">
                                     <Text className="text-yellow-400 text-[10px] font-bold">{item.match}%</Text>
                                 </View>
                                 
-                                {/* O MovieCards funciona automaticamente pois 'item' agora tem 
-                                    id, poster_path, title e vote_average corretos do TMDB */}
                                 <MovieCards {...item} />
                              </View>
                         </View>
@@ -202,7 +196,7 @@ const RecommendationML = () => {
              <View className="flex-1 justify-center items-center mt-20 px-6">
                 <Text className="text-gray-400 text-center text-lg">Nenhuma recomendação encontrada.</Text>
                 <Text className="text-gray-600 text-sm mt-2 text-center px-8">
-                    Isso pode acontecer se os filtros do Python estiverem muito rígidos ou se os filmes de entrada não forem encontrados.
+                    Tente adicionar mais filmes variados aos seus favoritos e tente novamente.
                 </Text>
                 <TouchableOpacity onPress={() => setHasSearched(false)} className="mt-6 bg-gray-800 px-6 py-3 rounded-lg">
                   <Text className="text-secondary font-bold">Tentar Novamente</Text>
