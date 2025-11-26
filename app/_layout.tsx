@@ -20,7 +20,7 @@ function AuthenticatedStack() {
 }
 
 export default function RootLayout() {
-  // Provide the authentication context to the entire app
+
   return (
     <AuthProvider>
       <AuthenticatedStack />
